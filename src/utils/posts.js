@@ -23,6 +23,15 @@ function parseValue(value) {
   return trimmed.replace(/^(['"])(.*)\1$/, '$2')
 }
 
+function parseBoolean(value) {
+  return ['true', 'yes', '1'].includes(String(value).toLowerCase())
+}
+
+function parseNumber(value) {
+  const number = Number(value)
+  return Number.isFinite(number) ? number : 0
+}
+
 function getReadTime(content) {
   const words = content.trim().split(/\s+/).filter(Boolean).length
   return `${Math.max(1, Math.ceil(words / 220))} min read`
@@ -51,6 +60,9 @@ function parsePost(raw, filePath) {
     excerpt: frontmatter.excerpt || '',
     cover: frontmatter.cover || '',
     tags: Array.isArray(frontmatter.tags) ? frontmatter.tags : [],
+    trending: parseBoolean(frontmatter.trending),
+    featured: parseBoolean(frontmatter.featured),
+    popularity: parseNumber(frontmatter.popularity || 0),
     readTime: frontmatter.readTime || getReadTime(content),
     content,
   }
@@ -71,13 +83,63 @@ export function getPostBySlug(slug) {
 export function getCategories() {
   return [...new Set(posts.map((post) => post.category))].sort((a, b) =>
     a.localeCompare(b),
-  )
+  ).map((name) => ({
+    name,
+    count: posts.filter((post) => post.category === name).length,
+  }))
 }
 
 export function getTags() {
   return [...new Set(posts.flatMap((post) => post.tags))].sort((a, b) =>
     a.localeCompare(b),
   )
+}
+
+export function getAllTags() {
+  return getTags()
+}
+
+export function getRelatedPosts(slug, limit = 3) {
+  const current = getPostBySlug(slug)
+  if (!current) return []
+
+  const currentTags = new Set(current.tags)
+  return posts
+    .filter((post) => post.slug !== slug)
+    .map((post) => ({
+      post,
+      score:
+        (post.category === current.category ? 2 : 0) +
+        post.tags.filter((tag) => currentTags.has(tag)).length,
+    }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map(({ post }) => post)
+}
+
+export function getTrendingPosts(limit = 3, excludeSlug = null, now = Date.now()) {
+  return posts
+    .filter((post) => !excludeSlug || post.slug !== excludeSlug)
+    .map((post) => {
+      const timestamp = Date.parse(post.date)
+      const ageDays = Number.isFinite(timestamp)
+        ? Math.max(0, (now - timestamp) / 86400000)
+        : Number.POSITIVE_INFINITY
+      const score =
+        (post.trending ? 1000 : 0) +
+        (post.featured ? 400 : 0) +
+        post.popularity * 25 +
+        Math.max(0, 200 - ageDays * 12) +
+        post.tags.length * 5
+      return { post, score }
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map(({ post }) => post)
+}
+
+export function getTrendingSlugs(limit = 5, now = Date.now()) {
+  return new Set(getTrendingPosts(limit, null, now).map((post) => post.slug))
 }
 
 export function getHeadings(content) {

@@ -4,19 +4,16 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import CodeBlock from '../components/CodeBlock.jsx'
 import PostCard from '../components/PostCard.jsx'
+import RelativeTime from '../components/RelativeTime.jsx'
 import TableOfContents from '../components/TableOfContents.jsx'
-import { getAllPosts, getHeadings, getPostBySlug } from '../utils/posts.js'
+import {
+  getAllPosts,
+  getHeadings,
+  getPostBySlug,
+  getRelatedPosts,
+} from '../utils/posts.js'
 import { usePageMetadata } from '../utils/seo.js'
-
-function formatDate(date) {
-  if (!date) return ''
-  return new Intl.DateTimeFormat('en', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${date}T00:00:00Z`))
-}
+import { formatExactDate } from '../utils/time.js'
 
 export default function Post() {
   const { slug } = useParams()
@@ -28,6 +25,10 @@ export default function Post() {
   const headingsByLine = useMemo(
     () => new Map(headings.map((heading) => [heading.line, heading])),
     [headings],
+  )
+  const relatedPosts = useMemo(
+    () => (post ? getRelatedPosts(slug, 3) : []),
+    [post, slug],
   )
   usePageMetadata(
     post ? `${post.title} — Prabhat's Blog` : 'Post not found — Prabhat’s Blog',
@@ -69,15 +70,6 @@ export default function Post() {
   const postIndex = posts.findIndex((item) => item.slug === post.slug)
   const newerPost = posts[postIndex - 1]
   const olderPost = posts[postIndex + 1]
-  const morePosts = posts
-    .filter((item) => item.slug !== post.slug)
-    .map((item) => ({
-      item,
-      relevance: item.tags.filter((tag) => post.tags.includes(tag)).length,
-    }))
-    .sort((a, b) => b.relevance - a.relevance)
-    .slice(0, 3)
-    .map(({ item }) => item)
   const markdownComponents = {
     h2: ({ children, node }) => {
       const heading = headingsByLine.get(node?.position?.start?.line)
@@ -102,7 +94,10 @@ export default function Post() {
           <Link className="back-link" to="/blog">← Back to the blog</Link>
           <div className="post-meta">
             <span className="category-badge">{post.category}</span>
-            <time dateTime={post.date}>{formatDate(post.date)}</time>
+            <RelativeTime date={post.date} />
+            <time dateTime={post.date} title={formatExactDate(post.date)}>
+              {formatExactDate(post.date)}
+            </time>
             {post.readTime && <span>{post.readTime}</span>}
           </div>
           <h1 className="post-title">{post.title}</h1>
@@ -136,7 +131,7 @@ export default function Post() {
         </article>
         <TableOfContents headings={headings} />
       </div>
-      {morePosts.length > 0 && (
+      {relatedPosts.length > 0 && (
         <section className="section">
           <div className="section-heading">
             <div>
@@ -145,7 +140,7 @@ export default function Post() {
             </div>
           </div>
           <div className="post-grid">
-            {morePosts.map((item) => <PostCard key={item.slug} post={item} />)}
+            {relatedPosts.map((item) => <PostCard key={item.slug} post={item} />)}
           </div>
         </section>
       )}

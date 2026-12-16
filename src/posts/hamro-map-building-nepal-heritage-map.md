@@ -6,6 +6,7 @@ excerpt: "How a map can turn scattered heritage references into a useful, welcom
 cover: "https://images.unsplash.com/photo-1519608487953-e999c86e7455?w=1200&q=80"
 tags: ["React", "Leaflet", "Nepal"]
 readTime: "6 min read"
+trending: true
 ---
 
 Maps are more than directions. They help us understand what is nearby, what connects one place to another, and which stories deserve a closer look. That idea became the starting point for Hamro Map, a small project for exploring Nepal's cultural and historical places.

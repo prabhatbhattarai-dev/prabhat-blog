@@ -1,24 +1,21 @@
 import { Link } from 'react-router-dom'
+import RelativeTime from './RelativeTime.jsx'
 
-function formatDate(date) {
-  if (!date) return ''
-  return new Intl.DateTimeFormat('en', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${date}T00:00:00Z`))
-}
-
-export default function PostCard({ post }) {
+export default function PostCard({ post, isTrending = false }) {
   return (
-    <article className="post-card">
+    <article className={`post-card${isTrending ? ' is-trending' : ''}`}>
       <Link className="post-card-link" to={`/blog/${post.slug}`}>
-        <img src={post.cover} alt="" loading="lazy" />
+        {post.cover && (
+          <div className="post-card-media">
+            <img src={post.cover} alt="" loading="lazy" />
+            {isTrending && <span className="card-trending-badge">TRENDING</span>}
+          </div>
+        )}
         <div className="post-card-content">
           <div className="post-card-meta">
             <span className="category-badge">{post.category}</span>
-            <time dateTime={post.date}>{formatDate(post.date)}</time>
+            <RelativeTime date={post.date} />
+            {post.readTime && <span>{post.readTime}</span>}
           </div>
           <h3>{post.title}</h3>
           <p>{post.excerpt}</p>

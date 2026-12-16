@@ -15,6 +15,9 @@ excerpt: "A short summary for the post card and search."
 cover: "https://example.com/cover.jpg"
 tags: ["React", "Learning"]
 readTime: "5 min read"
+trending: false
+featured: false
+popularity: 0
 ---
 
 Write the article here.
@@ -22,7 +25,11 @@ Write the article here.
 
 The filename becomes the post URL, for example `my-post.md` becomes
 `/blog/my-post`. Reading time is calculated automatically when `readTime` is
-omitted. Each production build generates `rss.xml` and `sitemap.xml` from the
+omitted. `trending` and `featured` are optional booleans; `popularity` is an
+optional manual ranking weight (leave it at `0` unless you have a real basis for
+changing it). The Trending section recalculates its ranking every minute from
+these fields, post recency, and tag count. Relative timestamps refresh every 30
+seconds. Each production build generates `rss.xml` and `sitemap.xml` from the
 Markdown post metadata.
 
 ## Local development

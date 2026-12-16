@@ -38,6 +38,14 @@ function readPostMetadata(fileName) {
   }
 }
 
+function formatPubDate(value) {
+  if (!value) return ''
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? new Date(`${value}T00:00:00Z`)
+    : new Date(value)
+  return Number.isNaN(date.getTime()) ? '' : date.toUTCString()
+}
+
 function feedFiles() {
   return {
     name: 'blog-feed-files',
@@ -50,7 +58,7 @@ function feedFiles() {
     <title>${escapeXml(post.title)}</title>
     <link>${siteUrl}/blog/${post.slug}</link>
     <guid>${siteUrl}/blog/${post.slug}</guid>
-    <pubDate>${post.date ? new Date(`${post.date}T00:00:00Z`).toUTCString() : ''}</pubDate>
+    <pubDate>${formatPubDate(post.date)}</pubDate>
     <description>${escapeXml(post.excerpt)}</description>
   </item>`).join('\n')
       const urls = [

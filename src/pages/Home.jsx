@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import PostCard from '../components/PostCard.jsx'
 import Reveal from '../components/Reveal.jsx'
+import RelativeTime from '../components/RelativeTime.jsx'
+import TrendingSection from '../components/TrendingSection.jsx'
 import { getAllPosts, getCategories, getTags } from '../utils/posts.js'
 import { usePageMetadata } from '../utils/seo.js'
 
@@ -42,6 +44,10 @@ export default function Home() {
               <img src={featured.cover} alt="" />
               <div className="featured-copy">
                 <span className="category-badge">{featured.category}</span>
+                <div className="post-card-meta">
+                  <RelativeTime date={featured.date} />
+                  {featured.readTime && <span>{featured.readTime}</span>}
+                </div>
                 <h3>{featured.title}</h3>
                 <p>{featured.excerpt}</p>
                 <span className="text-link">Read the story →</span>
@@ -50,6 +56,8 @@ export default function Home() {
           </section>
         </Reveal>
       )}
+
+      <TrendingSection excludeSlug={featured?.slug || null} />
 
       <Reveal>
         <section className="section">
@@ -63,10 +71,10 @@ export default function Home() {
             {getCategories().map((category) => (
               <Link
                 className="category-pill"
-                key={category}
-                to={`/blog?category=${encodeURIComponent(category)}`}
+                key={category.name}
+                to={`/blog?cat=${encodeURIComponent(category.name)}`}
               >
-                {category}
+                {category.name} <span className="category-count">{category.count}</span>
               </Link>
             ))}
           </div>
