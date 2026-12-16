@@ -10,8 +10,6 @@ trending: true
 popularity: 9
 ---
 
-The reel by @manvendraa.chauhan has sparked a real conversation about technology that operates just above human hearing.
-
 ## What Are Audio Beacons?
 
 Ultrasonic cross-device tracking uses high-frequency audio signals — typically 18 kHz to 22 kHz — inaudible to most adults.
