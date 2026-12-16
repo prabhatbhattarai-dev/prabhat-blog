@@ -23,6 +23,11 @@ function parseValue(value) {
   return trimmed.replace(/^(['"])(.*)\1$/, '$2')
 }
 
+function getReadTime(content) {
+  const words = content.trim().split(/\s+/).filter(Boolean).length
+  return `${Math.max(1, Math.ceil(words / 220))} min read`
+}
+
 function parsePost(raw, filePath) {
   const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/)
   const frontmatter = {}
@@ -46,14 +51,14 @@ function parsePost(raw, filePath) {
     excerpt: frontmatter.excerpt || '',
     cover: frontmatter.cover || '',
     tags: Array.isArray(frontmatter.tags) ? frontmatter.tags : [],
-    readTime: frontmatter.readTime || '',
+    readTime: frontmatter.readTime || getReadTime(content),
     content,
   }
 }
 
 const posts = Object.entries(postModules)
   .map(([filePath, raw]) => parsePost(raw, filePath))
-  .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+  .sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0))
 
 export function getAllPosts() {
   return posts
@@ -67,4 +72,36 @@ export function getCategories() {
   return [...new Set(posts.map((post) => post.category))].sort((a, b) =>
     a.localeCompare(b),
   )
+}
+
+export function getTags() {
+  return [...new Set(posts.flatMap((post) => post.tags))].sort((a, b) =>
+    a.localeCompare(b),
+  )
+}
+
+export function getHeadings(content) {
+  const usedIds = new Set()
+  return [...content.matchAll(/^(##|###)\s+(.+)$/gm)].map((match) => {
+    const [, level, source] = match
+    const text = source.replace(/`([^`]+)`/g, '$1').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    const baseId = text
+      .toLowerCase()
+      .trim()
+      .replace(/[^\p{L}\p{N}\s-]/gu, '')
+      .replace(/\s+/g, '-')
+    let id = baseId
+    let suffix = 2
+    while (usedIds.has(id)) {
+      id = `${baseId}-${suffix}`
+      suffix += 1
+    }
+    usedIds.add(id)
+    return {
+      id,
+      level: level.length,
+      text,
+      line: content.slice(0, match.index).split('\n').length,
+    }
+  })
 }

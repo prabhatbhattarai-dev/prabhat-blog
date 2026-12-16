@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import CodeBlock from '../components/CodeBlock.jsx'
 import PostCard from '../components/PostCard.jsx'
-import { getAllPosts, getPostBySlug } from '../utils/posts.js'
+import TableOfContents from '../components/TableOfContents.jsx'
+import { getAllPosts, getHeadings, getPostBySlug } from '../utils/posts.js'
+import { usePageMetadata } from '../utils/seo.js'
 
 function formatDate(date) {
   if (!date) return ''
@@ -21,15 +24,15 @@ export default function Post() {
   const posts = getAllPosts()
   const [progress, setProgress] = useState(0)
   const [shareStatus, setShareStatus] = useState('')
-
-  useEffect(() => {
-    if (!post) return undefined
-    const previousTitle = document.title
-    document.title = `${post.title} — Prabhat's Blog`
-    return () => {
-      document.title = previousTitle
-    }
-  }, [post])
+  const headings = useMemo(() => (post ? getHeadings(post.content) : []), [post])
+  const headingsByLine = useMemo(
+    () => new Map(headings.map((heading) => [heading.line, heading])),
+    [headings],
+  )
+  usePageMetadata(
+    post ? `${post.title} — Prabhat's Blog` : 'Post not found — Prabhat’s Blog',
+    post?.excerpt || 'Read notes on web development, technology, and photography from Prabhat Bhattarai.',
+  )
 
   useEffect(() => {
     function updateProgress() {
@@ -63,7 +66,29 @@ export default function Post() {
     )
   }
 
-  const morePosts = posts.filter((item) => item.slug !== post.slug).slice(0, 3)
+  const postIndex = posts.findIndex((item) => item.slug === post.slug)
+  const newerPost = posts[postIndex - 1]
+  const olderPost = posts[postIndex + 1]
+  const morePosts = posts
+    .filter((item) => item.slug !== post.slug)
+    .map((item) => ({
+      item,
+      relevance: item.tags.filter((tag) => post.tags.includes(tag)).length,
+    }))
+    .sort((a, b) => b.relevance - a.relevance)
+    .slice(0, 3)
+    .map(({ item }) => item)
+  const markdownComponents = {
+    h2: ({ children, node }) => {
+      const heading = headingsByLine.get(node?.position?.start?.line)
+      return <h2 id={heading?.id}>{children}</h2>
+    },
+    h3: ({ children, node }) => {
+      const heading = headingsByLine.get(node?.position?.start?.line)
+      return <h3 id={heading?.id}>{children}</h3>
+    },
+    pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
+  }
 
   return (
     <>
@@ -72,31 +97,45 @@ export default function Post() {
         style={{ transform: `scaleX(${progress})` }}
         aria-hidden="true"
       />
-      <article className="post-page">
-        <Link className="back-link" to="/blog">← Back to the blog</Link>
-        <div className="post-meta">
-          <span className="category-badge">{post.category}</span>
-          <time dateTime={post.date}>{formatDate(post.date)}</time>
-          {post.readTime && <span>{post.readTime}</span>}
-        </div>
-        <h1 className="post-title">{post.title}</h1>
-        {post.tags.length > 0 && (
-          <div className="tag-row">
-            {post.tags.map((tag) => <span className="tag" key={tag}>{tag}</span>)}
+      <div className="post-layout">
+        <article className="post-page">
+          <Link className="back-link" to="/blog">← Back to the blog</Link>
+          <div className="post-meta">
+            <span className="category-badge">{post.category}</span>
+            <time dateTime={post.date}>{formatDate(post.date)}</time>
+            {post.readTime && <span>{post.readTime}</span>}
           </div>
-        )}
-        {post.cover && <img className="post-cover" src={post.cover} alt="" />}
-        <div className="post-actions">
-          <span className="post-meta">A field note by Prabhat Bhattarai</span>
-          <div className="button-row">
-            <button className="button" type="button" onClick={copyLink}>Share / copy link</button>
-            {shareStatus && <span className="copy-status" role="status">{shareStatus}</span>}
+          <h1 className="post-title">{post.title}</h1>
+          <p className="post-excerpt">{post.excerpt}</p>
+          {post.tags.length > 0 && (
+            <div className="tag-row">
+              {post.tags.map((tag) => <span className="tag" key={tag}>{tag}</span>)}
+            </div>
+          )}
+          {post.cover && <img className="post-cover" src={post.cover} alt="" />}
+          <div className="post-actions">
+            <span className="post-meta">A field note by Prabhat Bhattarai</span>
+            <div className="button-row">
+              <button className="button" type="button" onClick={copyLink}>Copy link</button>
+              {shareStatus && <span className="copy-status" role="status">{shareStatus}</span>}
+            </div>
           </div>
-        </div>
-        <div className="markdown-body">
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>{post.content}</ReactMarkdown>
-        </div>
-      </article>
+          <div className="markdown-body">
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+              {post.content}
+            </ReactMarkdown>
+          </div>
+          <nav className="post-navigation" aria-label="Post navigation">
+            {newerPost ? (
+              <Link to={`/blog/${newerPost.slug}`}><small>Newer post</small><span>← {newerPost.title}</span></Link>
+            ) : <span />}
+            {olderPost && (
+              <Link className="older-post" to={`/blog/${olderPost.slug}`}><small>Older post</small><span>{olderPost.title} →</span></Link>
+            )}
+          </nav>
+        </article>
+        <TableOfContents headings={headings} />
+      </div>
       {morePosts.length > 0 && (
         <section className="section">
           <div className="section-heading">

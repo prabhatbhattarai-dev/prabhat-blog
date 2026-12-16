@@ -1,21 +1,29 @@
 import { Link } from 'react-router-dom'
 import PostCard from '../components/PostCard.jsx'
 import Reveal from '../components/Reveal.jsx'
-import { getAllPosts, getCategories } from '../utils/posts.js'
+import { getAllPosts, getCategories, getTags } from '../utils/posts.js'
+import { usePageMetadata } from '../utils/seo.js'
 
 export default function Home() {
   const posts = getAllPosts()
   const featured = posts[0]
+  usePageMetadata(
+    "Prabhat's Blog — Engineering Notes, Web Development & Photography",
+    'Engineering notes, web development, and photography by Prabhat Bhattarai, an IT student and developer in Kathmandu.',
+  )
 
   return (
     <>
       <section className="hero">
         <div className="hero-content">
-          <span className="eyebrow">A developer journal from Kathmandu, Nepal</span>
-          <h1 className="hero-title">Prabhat&apos;s <span>Blog</span></h1>
-          <p className="hero-subtitle">Notes on code, cameras &amp; building in Nepal.</p>
+          <span className="eyebrow">IT Student · Web Developer · Kathmandu, NPT</span>
+          <h1 className="hero-title">Prabhat Bhattarai — <span>Engineering Notes</span></h1>
+          <p className="hero-subtitle">
+            Web development, things I am learning, and photographs from Kathmandu.
+            A practical notebook for building useful things and paying attention.
+          </p>
           <div className="button-row">
-            <Link className="button button-primary" to="/blog">Read the Blog <span aria-hidden="true">→</span></Link>
+            <Link className="button button-primary" to="/blog">Read Blog <span aria-hidden="true">→</span></Link>
             <Link className="button" to="/about">About Me</Link>
           </div>
         </div>
@@ -62,6 +70,13 @@ export default function Home() {
               </Link>
             ))}
           </div>
+          <div className="category-row topic-strip">
+            {getTags().slice(0, 8).map((tag) => (
+              <Link className="tag" key={tag} to={`/blog?tag=${encodeURIComponent(tag)}`}>
+                {tag}
+              </Link>
+            ))}
+          </div>
         </section>
       </Reveal>
 
@@ -77,6 +92,15 @@ export default function Home() {
           <div className="post-grid">
             {posts.slice(0, 4).map((post) => <PostCard key={post.slug} post={post} />)}
           </div>
+        </section>
+      </Reveal>
+
+      <Reveal>
+        <section className="stack-strip">
+          <span className="eyebrow">Tools I reach for</span>
+          <div>{['React', 'Python', 'FastAPI', 'Leaflet', 'Figma', 'Lightroom'].map((tool) => (
+            <span key={tool}>{tool}</span>
+          ))}</div>
         </section>
       </Reveal>
     </>
