@@ -1,169 +1,147 @@
-const postModules = import.meta.glob('../posts/*.md', {
-  query: '?raw',
-  import: 'default',
+const rawPosts = import.meta.glob("../posts/*.md", {
+  query: "?raw",
+  import: "default",
   eager: true,
-})
+});
 
-function parseValue(value) {
-  const trimmed = value.trim()
+function parseFrontmatter(raw) {
+  const match = /^---\s*\n([\s\S]*?)\n---\s*\n([\s\S]*)$/.exec(raw);
+  if (!match) return { meta: {}, content: raw };
 
-  if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-    try {
-      const parsed = JSON.parse(trimmed)
-      return Array.isArray(parsed) ? parsed.map(String) : []
-    } catch {
-      return trimmed
-        .slice(1, -1)
-        .split(',')
-        .map((item) => item.trim().replace(/^['"]|['"]$/g, ''))
-        .filter(Boolean)
+  const meta = {};
+  const lines = match[1].split("\n");
+
+  for (const line of lines) {
+    const idx = line.indexOf(":");
+    if (idx === -1) continue;
+    const key = line.slice(0, idx).trim();
+    let val = line.slice(idx + 1).trim();
+
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    } else if (val.startsWith("[") && val.endsWith("]")) {
+      try {
+        val = JSON.parse(val);
+      } catch {
+        val = val
+          .slice(1, -1)
+          .split(",")
+          .map((s) => s.trim().replace(/^["']|["']$/g, ""))
+          .filter(Boolean);
+      }
+    } else if (val === "true") {
+      val = true;
+    } else if (val === "false") {
+      val = false;
     }
+
+    meta[key] = val;
   }
 
-  return trimmed.replace(/^(['"])(.*)\1$/, '$2')
+  return { meta, content: match[2].trim() };
 }
 
-function parseBoolean(value) {
-  return ['true', 'yes', '1'].includes(String(value).toLowerCase())
+export function slugify(text) {
+  return String(text)
+    .toLowerCase()
+    .replace(/[^\w\s-]/g, "")
+    .trim()
+    .replace(/\s+/g, "-");
 }
 
-function parseNumber(value) {
-  const number = Number(value)
-  return Number.isFinite(number) ? number : 0
-}
-
-function getReadTime(content) {
-  const words = content.trim().split(/\s+/).filter(Boolean).length
-  return `${Math.max(1, Math.ceil(words / 220))} min read`
-}
-
-function parsePost(raw, filePath) {
-  const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/)
-  const frontmatter = {}
-  const content = match ? match[2].trim() : raw.trim()
-
-  if (match) {
-    for (const line of match[1].split(/\r?\n/)) {
-      const separator = line.indexOf(':')
-      if (separator === -1) continue
-      const key = line.slice(0, separator).trim()
-      frontmatter[key] = parseValue(line.slice(separator + 1))
+export function extractToc(markdown) {
+  const out = [];
+  const lines = markdown.split("\n");
+  for (const line of lines) {
+    const m = /^(##|###)\s+(.+)$/.exec(line.trim());
+    if (m) {
+      const label = m[2].replace(/[*_`]/g, "");
+      out.push({
+        id: slugify(label),
+        label,
+        level: m[1].length,
+      });
     }
   }
+  return out;
+}
 
-  const slug = filePath.split('/').pop().replace(/\.md$/, '')
+export function relativeTime(dateStr) {
+  if (!dateStr) return "";
+  const then = new Date(dateStr).getTime();
+  if (Number.isNaN(then)) return dateStr;
+  const diff = Date.now() - then;
+  const day = 86400000;
+  if (diff < day && diff >= 0) return "Today";
+  const days = Math.floor(diff / day);
+  if (days === 1) return "1 day ago";
+  if (days < 30) return `${days} days ago`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} month${months > 1 ? "s" : ""} ago`;
+  return new Date(dateStr).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+export function estimateReadTime(content, provided) {
+  if (provided) return provided;
+  const words = content.trim().split(/\s+/).length;
+  const mins = Math.max(1, Math.round(words / 210));
+  return `${mins} min read`;
+}
+
+const posts = Object.entries(rawPosts).map(([path, raw]) => {
+  const filename = path.split("/").pop().replace(/\.md$/, "");
+  const { meta, content } = parseFrontmatter(raw);
+  const slug = filename;
   return {
     slug,
-    title: frontmatter.title || slug.replaceAll('-', ' '),
-    date: frontmatter.date || '',
-    category: frontmatter.category || 'General',
-    excerpt: frontmatter.excerpt || '',
-    cover: frontmatter.cover || '',
-    tags: Array.isArray(frontmatter.tags) ? frontmatter.tags : [],
-    trending: parseBoolean(frontmatter.trending),
-    featured: parseBoolean(frontmatter.featured),
-    popularity: parseNumber(frontmatter.popularity || 0),
-    readTime: frontmatter.readTime || getReadTime(content),
+    title: meta.title || slug,
+    date: meta.date || "",
+    category: meta.category || "Technology & Innovation",
+    excerpt: meta.excerpt || content.slice(0, 160) + "...",
+    cover:
+      meta.cover ||
+      "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1600&q=80",
+    tags: Array.isArray(meta.tags) ? meta.tags : [],
+    readTime: estimateReadTime(content, meta.readTime),
+    trending: Boolean(meta.trending),
     content,
-  }
-}
+    toc: extractToc(content),
+  };
+});
 
-const posts = Object.entries(postModules)
-  .map(([filePath, raw]) => parsePost(raw, filePath))
-  .sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0))
+posts.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-export function getAllPosts() {
-  return posts
-}
+export const allPosts = posts;
+
+export const categories = Array.from(
+  new Set(posts.map((p) => p.category))
+).sort();
+
+export const allTags = Array.from(
+  new Set(posts.flatMap((p) => p.tags))
+).sort();
 
 export function getPostBySlug(slug) {
-  return posts.find((post) => post.slug === slug)
+  return posts.find((p) => p.slug === slug);
 }
 
-export function getCategories() {
-  return [...new Set(posts.map((post) => post.category))].sort((a, b) =>
-    a.localeCompare(b),
-  ).map((name) => ({
-    name,
-    count: posts.filter((post) => post.category === name).length,
-  }))
-}
-
-export function getTags() {
-  return [...new Set(posts.flatMap((post) => post.tags))].sort((a, b) =>
-    a.localeCompare(b),
-  )
-}
-
-export function getAllTags() {
-  return getTags()
-}
-
-export function getRelatedPosts(slug, limit = 3) {
-  const current = getPostBySlug(slug)
-  if (!current) return []
-
-  const currentTags = new Set(current.tags)
+export function getRelatedPosts(post, limit = 3) {
   return posts
-    .filter((post) => post.slug !== slug)
-    .map((post) => ({
-      post,
-      score:
-        (post.category === current.category ? 2 : 0) +
-        post.tags.filter((tag) => currentTags.has(tag)).length,
-    }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map(({ post }) => post)
-}
-
-export function getTrendingPosts(limit = 3, excludeSlug = null, now = Date.now()) {
-  return posts
-    .filter((post) => !excludeSlug || post.slug !== excludeSlug)
-    .map((post) => {
-      const timestamp = Date.parse(post.date)
-      const ageDays = Number.isFinite(timestamp)
-        ? Math.max(0, (now - timestamp) / 86400000)
-        : Number.POSITIVE_INFINITY
-      const score =
-        (post.trending ? 1000 : 0) +
-        (post.featured ? 400 : 0) +
-        post.popularity * 25 +
-        Math.max(0, 200 - ageDays * 12) +
-        post.tags.length * 5
-      return { post, score }
+    .filter((p) => p.slug !== post.slug)
+    .map((p) => {
+      let score = 0;
+      if (p.category === post.category) score += 3;
+      score += p.tags.filter((t) => post.tags.includes(t)).length * 2;
+      return { p, score };
     })
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
-    .map(({ post }) => post)
-}
-
-export function getTrendingSlugs(limit = 5, now = Date.now()) {
-  return new Set(getTrendingPosts(limit, null, now).map((post) => post.slug))
-}
-
-export function getHeadings(content) {
-  const usedIds = new Set()
-  return [...content.matchAll(/^(##|###)\s+(.+)$/gm)].map((match) => {
-    const [, level, source] = match
-    const text = source.replace(/`([^`]+)`/g, '$1').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    const baseId = text
-      .toLowerCase()
-      .trim()
-      .replace(/[^\p{L}\p{N}\s-]/gu, '')
-      .replace(/\s+/g, '-')
-    let id = baseId
-    let suffix = 2
-    while (usedIds.has(id)) {
-      id = `${baseId}-${suffix}`
-      suffix += 1
-    }
-    usedIds.add(id)
-    return {
-      id,
-      level: level.length,
-      text,
-      line: content.slice(0, match.index).split('\n').length,
-    }
-  })
+    .map((x) => x.p);
 }
