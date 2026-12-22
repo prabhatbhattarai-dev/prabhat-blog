@@ -1,4 +1,3 @@
 User-agent: *
 Allow: /
-
 Sitemap: https://prabhat-blog.vercel.app/sitemap.xml
