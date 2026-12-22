@@ -1,0 +1,75 @@
+import { useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
+
+export default function Editorial3DMasthead({ featured, postCount, categoryCount }) {
+  const stageRef = useRef(null);
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(max-width: 960px)").matches) return;
+
+    let raf = 0;
+    const onMove = (e) => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const r = el.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width - 0.5;
+        const y = (e.clientY - r.top) / r.height - 0.5;
+        el.style.setProperty("--tilt-x", `${(-y * 6).toFixed(2)}deg`);
+        el.style.setProperty("--tilt-y", `${(x * 8).toFixed(2)}deg`);
+      });
+    };
+
+    el.addEventListener("pointermove", onMove);
+    return () => {
+      el.removeEventListener("pointermove", onMove);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  return (
+    <section className="masthead" ref={stageRef}>
+      <div className="shell masthead__grid">
+        <div className="masthead-stage">
+          <div className="masthead__eyebrow">PRABHAT BLOG — TECHNOLOGY &amp; IT RESEARCH</div>
+          <h1 className="masthead__title">
+            Engineering Notes &amp; <em>Digital Frontiers.</em>
+          </h1>
+          <p className="masthead__subtitle">
+            Cybersecurity, Artificial Intelligence, Software Craft, and IT Research from Kathmandu, Nepal.
+            Independent analysis, practical guides, and long-form essays.
+          </p>
+          <div className="masthead__stats">
+            <div>
+              <strong>{postCount}</strong>
+              Published Articles
+            </div>
+            <div>
+              <strong>{categoryCount}</strong>
+              Research Sections
+            </div>
+            <div>
+              <strong>KTM</strong>
+              Nepal · GMT+5:45
+            </div>
+          </div>
+        </div>
+
+        {featured && (
+          <Link to={`/articles/${featured.slug}`} className="masthead-depth-card">
+            <div className="depth-layer-1">
+              <div className="depth-card__label">Featured Editorial</div>
+              <img src={featured.cover} alt={featured.title} loading="eager" />
+            </div>
+            <div className="depth-layer-2">
+              <div className="depth-card__label">{featured.category}</div>
+              <div className="depth-card__title">{featured.title}</div>
+            </div>
+          </Link>
+        )}
+      </div>
+    </section>
+  );
+}
